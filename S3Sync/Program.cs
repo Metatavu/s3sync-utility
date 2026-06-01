@@ -11,16 +11,21 @@ namespace S3Sync
 {
     class Program
     {
+        const string DefaultSharedBucketName = "etra-cloud-user-imports-prod";
+
         public class Options
         {
             [Option('r', "region", Default = "eu-central-1", HelpText = "AWS Region to use, defaults to eu-central-1")]
             public string Region { get; set; }
 
-            [Option('d', "destination", Required = true, HelpText = "Destination key in S3 bucket. Without leading /")]
+            [Option('d', "destination", Required = true, HelpText = "Destination key inside customer folder. Without leading /")]
             public string Destination { get; set; }
 
-            [Option('b', "bucket", Required = true, HelpText = "Destination bucket name")]
+            [Option('b', "bucket", Required = true, HelpText = "Customer folder in shared S3 bucket. Without leading /")]
             public string Bucket { get; set; }
+
+            [Option("shared-bucket", Default = DefaultSharedBucketName, HelpText = "Shared S3 bucket name")]
+            public string SharedBucket { get; set; }
 
             [Option('s', "source", Required = true, HelpText = "Source file path")]
             public string Source { get; set; }
@@ -43,8 +48,8 @@ namespace S3Sync
                         AmazonS3Client client = new AmazonS3Client(credentials, region);
                         PutObjectRequest request = new PutObjectRequest
                         {
-                            BucketName = options.Bucket,
-                            Key = options.Destination,
+                            BucketName = options.SharedBucket,
+                            Key = BuildObjectKey(options.Bucket, options.Destination),
                             FilePath = options.Source
                         };
 
@@ -61,6 +66,24 @@ namespace S3Sync
                         Console.WriteLine(e.StackTrace);
                     }
                 });
+        }
+
+        static string BuildObjectKey(string bucket, string destination)
+        {
+            string normalizedBucket = bucket.Trim('/');
+            string normalizedDestination = destination.TrimStart('/');
+
+            if (string.IsNullOrWhiteSpace(normalizedBucket))
+            {
+                throw new Exception("Bucket cannot be empty");
+            }
+
+            if (string.IsNullOrWhiteSpace(normalizedDestination))
+            {
+                throw new Exception("Destination cannot be empty");
+            }
+
+            return $"{normalizedBucket}/{normalizedDestination}";
         }
     }
 }
